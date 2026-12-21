@@ -1,0 +1,699 @@
+{
+  "version": 1,
+  "limits": {
+    "max_army_size": 200,
+    "max_factions": 3,
+    "max_total_soldiers": 600,
+    "min_army_size": 10
+  },
+  "performance": {
+    "target_fps": 60,
+    "sim_hz": 60,
+    "grid_cell": 64,
+    "block_cell": 32,
+    "ai_stagger_groups": 8,
+    "separation_stagger": 3,
+    "projectile_pool": 320,
+    "vfx_pool": 256,
+    "corpse_pool": 600,
+    "max_path_requests_per_tick": 2,
+    "adaptive": {
+      "enabled_default": true,
+      "downgrade_below_fps": 52,
+      "upgrade_above_fps": 59,
+      "window_sec": 3.0,
+      "downgrade_cooldown_sec": 6.0,
+      "upgrade_hold_sec": 25.0
+    }
+  },
+  "profiles": {
+    "HIGH": {
+      "atlas": "soldiers_64",
+      "ground": "ground_256",
+      "shadow": "advanced",
+      "anim_fps": 10.0,
+      "far_anim_fps": 4.0,
+      "lod_far_px": 520.0,
+      "lod_dot_px": 9.0,
+      "vfx_scale": 1.0,
+      "ambient_particles": 70,
+      "health_bars": true,
+      "decorations": true,
+      "corpses": true,
+      "texture_filter": "linear_mipmap",
+      "msaa_2d": 1,
+      "projectile_trails": true,
+      "sound_voices": 12
+    },
+    "BALANCED": {
+      "atlas": "soldiers_64",
+      "ground": "ground_128",
+      "shadow": "reduced",
+      "anim_fps": 8.0,
+      "far_anim_fps": 2.0,
+      "lod_far_px": 380.0,
+      "lod_dot_px": 11.0,
+      "vfx_scale": 0.5,
+      "ambient_particles": 24,
+      "health_bars": true,
+      "decorations": true,
+      "corpses": true,
+      "texture_filter": "linear",
+      "msaa_2d": 0,
+      "projectile_trails": false,
+      "sound_voices": 8
+    },
+    "PERFORMANCE": {
+      "atlas": "soldiers_32",
+      "ground": "ground_128",
+      "shadow": "minimal",
+      "anim_fps": 6.0,
+      "far_anim_fps": 0.0,
+      "lod_far_px": 260.0,
+      "lod_dot_px": 14.0,
+      "vfx_scale": 0.15,
+      "ambient_particles": 0,
+      "health_bars": false,
+      "decorations": true,
+      "corpses": false,
+      "texture_filter": "nearest",
+      "msaa_2d": 0,
+      "projectile_trails": false,
+      "sound_voices": 5
+    }
+  },
+  "unit_types": [
+    {
+      "id": "infantry",
+      "hp": 100.0,
+      "dmg": 9.0,
+      "range": 15.0,
+      "speed": 58.0,
+      "cooldown": 0.85,
+      "armor": 3.0,
+      "radius": 7.0,
+      "ranged": false,
+      "detect": 360.0
+    },
+    {
+      "id": "archer",
+      "hp": 60.0,
+      "dmg": 7.5,
+      "range": 200.0,
+      "speed": 52.0,
+      "cooldown": 1.25,
+      "armor": 0.0,
+      "radius": 6.0,
+      "ranged": true,
+      "detect": 420.0
+    },
+    {
+      "id": "cavalry",
+      "hp": 130.0,
+      "dmg": 12.0,
+      "range": 18.0,
+      "speed": 112.0,
+      "cooldown": 0.95,
+      "armor": 2.0,
+      "radius": 9.0,
+      "ranged": false,
+      "detect": 460.0
+    }
+  ],
+  "civilizations": [
+    {
+      "id": "egypt",
+      "color": "#E8B923",
+      "names": {
+        "ar": "المصريون",
+        "en": "Egyptians"
+      },
+      "desc": {
+        "ar": "رماة أقوياء ومدى أبعد واقتصاد أغنى",
+        "en": "Strong archers, longer range, richer economy"
+      },
+      "unit_names": {
+        "ar": [
+          "حامل رمح",
+          "رامي النيل",
+          "عربة حربية"
+        ],
+        "en": [
+          "Spearman",
+          "Nile Archer",
+          "Chariot"
+        ]
+      },
+      "mods": {
+        "infantry": {
+          "hp": 1.06,
+          "dmg": 1.0,
+          "speed": 1.0
+        },
+        "archer": {
+          "hp": 1.1,
+          "dmg": 1.15,
+          "range": 1.2
+        },
+        "cavalry": {
+          "hp": 0.95,
+          "dmg": 1.0,
+          "speed": 1.1
+        }
+      },
+      "bonus": {
+        "income": 1.1,
+        "armor": 0.5
+      }
+    },
+    {
+      "id": "rome",
+      "color": "#C0282D",
+      "names": {
+        "ar": "الرومان",
+        "en": "Romans"
+      },
+      "desc": {
+        "ar": "مشاة ثقيلة ودروع أقوى وتماسك عالٍ",
+        "en": "Heavy infantry, stronger armor, high cohesion"
+      },
+      "unit_names": {
+        "ar": [
+          "جندي لجيون",
+          "رامي رمح",
+          "فارس روماني"
+        ],
+        "en": [
+          "Legionary",
+          "Velite",
+          "Eques"
+        ]
+      },
+      "mods": {
+        "infantry": {
+          "hp": 1.05,
+          "dmg": 1.0,
+          "armor": 1.2
+        },
+        "archer": {
+          "hp": 1.0,
+          "dmg": 0.95
+        },
+        "cavalry": {
+          "hp": 1.0,
+          "dmg": 1.0
+        }
+      },
+      "bonus": {
+        "income": 1.0,
+        "armor": 0.4
+      }
+    },
+    {
+      "id": "persia",
+      "color": "#7B3CB0",
+      "names": {
+        "ar": "الفرس",
+        "en": "Persians"
+      },
+      "desc": {
+        "ar": "فرسان أسرع وهجوم قوي وسرعة عالية",
+        "en": "Faster cavalry and strong offense"
+      },
+      "unit_names": {
+        "ar": [
+          "الخالدون",
+          "رامي فارسي",
+          "فارس مدرّع"
+        ],
+        "en": [
+          "Immortal",
+          "Persian Archer",
+          "Cataphract"
+        ]
+      },
+      "mods": {
+        "infantry": {
+          "hp": 1.0,
+          "dmg": 1.14
+        },
+        "archer": {
+          "hp": 1.0,
+          "dmg": 1.0
+        },
+        "cavalry": {
+          "hp": 1.1,
+          "dmg": 1.18,
+          "speed": 1.1
+        }
+      },
+      "bonus": {
+        "income": 1.0,
+        "armor": 0.0
+      }
+    }
+  ],
+  "default_composition": [
+    0.45,
+    0.35,
+    0.2
+  ],
+  "buildings": {
+    "town_hall": {
+      "max": 10,
+      "cost": {
+        "food": 60,
+        "wood": 60,
+        "gold": 30
+      },
+      "growth": 1.55,
+      "names": {
+        "ar": "دار المدينة",
+        "en": "Town Hall"
+      },
+      "desc": {
+        "ar": "يرفع كل الدخل 8% لكل مستوى",
+        "en": "+8% all income per level"
+      }
+    },
+    "farm": {
+      "max": 10,
+      "cost": {
+        "food": 30,
+        "wood": 40,
+        "gold": 0
+      },
+      "growth": 1.5,
+      "income": {
+        "food": 18
+      },
+      "names": {
+        "ar": "مزرعة",
+        "en": "Farm"
+      },
+      "desc": {
+        "ar": "إنتاج الطعام",
+        "en": "Produces food"
+      }
+    },
+    "lumber": {
+      "max": 10,
+      "cost": {
+        "food": 30,
+        "wood": 20,
+        "gold": 0
+      },
+      "growth": 1.5,
+      "income": {
+        "wood": 16
+      },
+      "names": {
+        "ar": "منشرة",
+        "en": "Lumber Mill"
+      },
+      "desc": {
+        "ar": "إنتاج الخشب",
+        "en": "Produces wood"
+      }
+    },
+    "mine": {
+      "max": 10,
+      "cost": {
+        "food": 40,
+        "wood": 40,
+        "gold": 10
+      },
+      "growth": 1.55,
+      "income": {
+        "gold": 10
+      },
+      "names": {
+        "ar": "منجم",
+        "en": "Gold Mine"
+      },
+      "desc": {
+        "ar": "إنتاج الذهب",
+        "en": "Produces gold"
+      }
+    },
+    "barracks": {
+      "max": 9,
+      "cost": {
+        "food": 80,
+        "wood": 70,
+        "gold": 25
+      },
+      "growth": 1.6,
+      "army_base": 24,
+      "army_per_level": 22,
+      "names": {
+        "ar": "ثكنة",
+        "en": "Barracks"
+      },
+      "desc": {
+        "ar": "تزيد حجم الجيش حتى 200 جندي",
+        "en": "Raises army size up to 200"
+      }
+    },
+    "forge": {
+      "max": 10,
+      "cost": {
+        "food": 50,
+        "wood": 60,
+        "gold": 40
+      },
+      "growth": 1.55,
+      "names": {
+        "ar": "حدّادة",
+        "en": "Forge"
+      },
+      "desc": {
+        "ar": "تفتح ترقيات الجيش",
+        "en": "Unlocks army upgrades"
+      }
+    },
+    "fortress": {
+      "max": 10,
+      "cost": {
+        "food": 70,
+        "wood": 90,
+        "gold": 50
+      },
+      "growth": 1.6,
+      "names": {
+        "ar": "الحصن",
+        "en": "Fortress"
+      },
+      "desc": {
+        "ar": "+4% صحة لكل جنودك لكل مستوى",
+        "en": "+4% HP for all soldiers per level"
+      }
+    }
+  },
+  "upgrades": {
+    "attack": {
+      "max": 10,
+      "cost": {
+        "food": 0,
+        "wood": 40,
+        "gold": 60
+      },
+      "growth": 1.5,
+      "per_level": 0.06,
+      "names": {
+        "ar": "سلاح أقوى",
+        "en": "Sharper Weapons"
+      }
+    },
+    "armor": {
+      "max": 10,
+      "cost": {
+        "food": 0,
+        "wood": 60,
+        "gold": 50
+      },
+      "growth": 1.5,
+      "per_level": 0.5,
+      "names": {
+        "ar": "دروع أثقل",
+        "en": "Heavier Armor"
+      }
+    },
+    "range": {
+      "max": 6,
+      "cost": {
+        "food": 20,
+        "wood": 50,
+        "gold": 70
+      },
+      "growth": 1.55,
+      "per_level": 0.05,
+      "names": {
+        "ar": "مدى الرماية",
+        "en": "Archery Range"
+      }
+    },
+    "speed": {
+      "max": 6,
+      "cost": {
+        "food": 40,
+        "wood": 20,
+        "gold": 60
+      },
+      "growth": 1.55,
+      "per_level": 0.04,
+      "names": {
+        "ar": "سرعة الفرسان",
+        "en": "Cavalry Speed"
+      }
+    }
+  },
+  "economy": {
+    "start": {
+      "food": 300,
+      "wood": 300,
+      "gold": 150
+    },
+    "offline_cap_hours": 8,
+    "income_interval_sec": 60
+  },
+  "missions": [
+    {
+      "id": 1,
+      "name": {
+        "ar": "حدود الصحراء",
+        "en": "Desert Border"
+      },
+      "army": 40,
+      "enemy": [
+        {
+          "civ": 1,
+          "size": 36
+        }
+      ],
+      "seed": 101,
+      "obstacles": 8,
+      "diff": 0.8,
+      "reward": {
+        "food": 80,
+        "wood": 80,
+        "gold": 40
+      }
+    },
+    {
+      "id": 2,
+      "name": {
+        "ar": "عبور النهر",
+        "en": "River Crossing"
+      },
+      "army": 60,
+      "enemy": [
+        {
+          "civ": 2,
+          "size": 55
+        }
+      ],
+      "seed": 102,
+      "obstacles": 10,
+      "diff": 0.85,
+      "reward": {
+        "food": 100,
+        "wood": 100,
+        "gold": 55
+      }
+    },
+    {
+      "id": 3,
+      "name": {
+        "ar": "الوادي الضيق",
+        "en": "Narrow Valley"
+      },
+      "army": 80,
+      "enemy": [
+        {
+          "civ": 1,
+          "size": 80
+        }
+      ],
+      "seed": 103,
+      "obstacles": 14,
+      "diff": 0.9,
+      "reward": {
+        "food": 120,
+        "wood": 120,
+        "gold": 70
+      }
+    },
+    {
+      "id": 4,
+      "name": {
+        "ar": "غابة الظلال",
+        "en": "Shadow Forest"
+      },
+      "army": 100,
+      "enemy": [
+        {
+          "civ": 2,
+          "size": 100
+        }
+      ],
+      "seed": 104,
+      "obstacles": 18,
+      "diff": 0.95,
+      "reward": {
+        "food": 150,
+        "wood": 150,
+        "gold": 90
+      }
+    },
+    {
+      "id": 5,
+      "name": {
+        "ar": "حصار القلعة",
+        "en": "Siege of the Keep"
+      },
+      "army": 130,
+      "enemy": [
+        {
+          "civ": 1,
+          "size": 130
+        }
+      ],
+      "seed": 105,
+      "obstacles": 16,
+      "diff": 1.0,
+      "reward": {
+        "food": 180,
+        "wood": 180,
+        "gold": 110
+      }
+    },
+    {
+      "id": 6,
+      "name": {
+        "ar": "سهل الخيّالة",
+        "en": "Plain of Riders"
+      },
+      "army": 150,
+      "enemy": [
+        {
+          "civ": 2,
+          "size": 150
+        }
+      ],
+      "seed": 106,
+      "obstacles": 8,
+      "diff": 1.0,
+      "reward": {
+        "food": 210,
+        "wood": 210,
+        "gold": 130
+      }
+    },
+    {
+      "id": 7,
+      "name": {
+        "ar": "المعركة الكبرى",
+        "en": "The Great Battle"
+      },
+      "army": 200,
+      "enemy": [
+        {
+          "civ": 1,
+          "size": 200
+        }
+      ],
+      "seed": 107,
+      "obstacles": 12,
+      "diff": 1.05,
+      "reward": {
+        "food": 250,
+        "wood": 250,
+        "gold": 160
+      }
+    },
+    {
+      "id": 8,
+      "name": {
+        "ar": "ثلاثة جيوش",
+        "en": "Three Armies"
+      },
+      "army": 120,
+      "enemy": [
+        {
+          "civ": 1,
+          "size": 100
+        },
+        {
+          "civ": 2,
+          "size": 100
+        }
+      ],
+      "seed": 108,
+      "obstacles": 14,
+      "diff": 1.0,
+      "reward": {
+        "food": 300,
+        "wood": 300,
+        "gold": 200
+      }
+    },
+    {
+      "id": 9,
+      "name": {
+        "ar": "صراع العروش",
+        "en": "Clash of Thrones"
+      },
+      "army": 160,
+      "enemy": [
+        {
+          "civ": 1,
+          "size": 160
+        },
+        {
+          "civ": 2,
+          "size": 160
+        }
+      ],
+      "seed": 109,
+      "obstacles": 16,
+      "diff": 1.05,
+      "reward": {
+        "food": 350,
+        "wood": 350,
+        "gold": 240
+      }
+    },
+    {
+      "id": 10,
+      "name": {
+        "ar": "الحصن الأقوى",
+        "en": "The Strongest Fortress"
+      },
+      "army": 200,
+      "enemy": [
+        {
+          "civ": 1,
+          "size": 200
+        },
+        {
+          "civ": 2,
+          "size": 200
+        }
+      ],
+      "seed": 110,
+      "obstacles": 18,
+      "diff": 1.1,
+      "reward": {
+        "food": 500,
+        "wood": 500,
+        "gold": 400
+      }
+    }
+  ],
+  "map": {
+    "width": 2400,
+    "height": 1600,
+    "ground_tile": 256
+  }
+}
