@@ -1,0 +1,254 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Also build the signed RELEASE apk (needs the signing secrets)"
+        type: boolean
+        default: false
+
+env:
+  GODOT_VERSION: "4.4.1"
+  GODOT_CHANNEL: "stable"
+  ANDROID_BUILD_TOOLS: "35.0.1"
+  ANDROID_PLATFORM: "android-35"
+  ANDROID_NDK: "28.1.13356709"
+  ANDROID_CMAKE: "3.10.2.4988404"
+
+jobs:
+  # ---------------------------------------------------------------- 1. tests (headless, no GPU)
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot
+        run: |
+          set -e
+          BASE="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}"
+          curl -fsSL -o godot.zip "$BASE/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64" /usr/local/bin/godot
+          godot --headless --version
+
+      - name: Import project
+        run: godot --headless --path . --import
+
+      - name: Simulation smoke tests (100 / 200 / 400 / 600 soldiers)
+        run: |
+          set -e
+          godot --headless --path . res://scenes/sim_smoke.tscn -- --per=50  --teams=2 | tee s100.log
+          godot --headless --path . res://scenes/sim_smoke.tscn -- --per=100 --teams=2 | tee s200.log
+          godot --headless --path . res://scenes/sim_smoke.tscn -- --per=200 --teams=2 | tee s400.log
+          godot --headless --path . res://scenes/sim_smoke.tscn -- --per=200 --teams=3 | tee s600.log
+          for f in s100 s200 s400 s600; do
+            grep -q "validate: ''" $f.log || { echo "::error::simulation invalid in $f"; exit 1; }
+            grep -q "stuck=0" $f.log || { echo "::error::soldiers stuck in obstacles in $f"; exit 1; }
+            grep -q "finished=true" $f.log || { echo "::error::battle did not finish in $f"; exit 1; }
+          done
+
+      - name: End-to-end flow test (menu, save, upgrades, battle, back handling)
+        run: godot --headless --path . res://scenes/flow_test.tscn
+
+      - name: Offline check (no network access allowed to the game)
+        run: |
+          # the game must start and finish its flow test with networking disabled
+          sudo unshare -n env "HOME=$HOME" "PATH=$PATH" godot --headless --path . res://scenes/flow_test.tscn | tail -3
+
+      - name: Guard - no remote URLs or networking APIs in game code
+        run: |
+          if grep -RInE "HTTPRequest|HTTPClient|WebSocket|https?://" scripts scenes project.godot data --include=*.gd --include=*.tscn --include=*.json --include=project.godot | grep -vE "^\S+:\s*[0-9]+:\s*#" ; then
+            echo "::error::network usage found"; exit 1; fi
+
+  # ---------------------------------------------------------------- 2. debug APK
+  build-debug:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          set -e
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platform-tools" "build-tools;${ANDROID_BUILD_TOOLS}" "platforms;${ANDROID_PLATFORM}" \
+                     "cmake;${ANDROID_CMAKE}" "ndk;${ANDROID_NDK}"
+
+      - name: Download Godot
+        run: |
+          set -e
+          BASE="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}"
+          curl -fsSL -o godot.zip "$BASE/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64" /usr/local/bin/godot
+
+      - name: Cache Android export templates
+        id: tpl
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-templates-android-${{ env.GODOT_VERSION }}-${{ env.GODOT_CHANNEL }}
+
+      - name: Download export templates (Android only)
+        if: steps.tpl.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          BASE="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}"
+          curl -fsSL -o templates.tpz "$BASE/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_export_templates.tpz"
+          mkdir -p tpl
+          unzip -q templates.tpz 'templates/android*' 'templates/version.txt' -d tpl
+          DEST="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_CHANNEL}"
+          mkdir -p "$DEST"
+          mv tpl/templates/* "$DEST/"
+          ls -la "$DEST"
+          rm -f templates.tpz
+
+      - name: Configure Godot for Android (debug keystore)
+        run: |
+          bash tools/make_debug_keystore.sh "$HOME/.android/debug.keystore"
+          bash tools/configure_godot_android.sh godot "$ANDROID_SDK_ROOT" "$JAVA_HOME" "$HOME/.android/debug.keystore"
+
+      - name: Import project
+        run: godot --headless --path . --import
+
+      - name: Export DEBUG apk (arm64-v8a)
+        run: |
+          set -e
+          mkdir -p build/android
+          godot --headless --path . --export-debug "Android" build/android/TheStrongestFortress-debug.apk 2>&1 | tee export.log
+          test -s build/android/TheStrongestFortress-debug.apk || { echo "::error::APK was not produced"; exit 1; }
+
+      - name: Verify APK (ABI, permissions, offline, size)
+        run: |
+          set -e
+          APK=build/android/TheStrongestFortress-debug.apk
+          AAPT2="$ANDROID_SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS}/aapt2"
+          "$AAPT2" dump badging "$APK" > badging.txt
+          cat badging.txt | head -30
+          grep -q "native-code: 'arm64-v8a'" badging.txt || { echo "::error::APK is not arm64-v8a"; exit 1; }
+          if grep -q "android.permission.INTERNET" badging.txt; then echo "::error::APK requests INTERNET - the game must be offline"; exit 1; fi
+          "$ANDROID_SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS}/apksigner" verify --print-certs "$APK" | head -3
+          unzip -l "$APK" | grep -E "assets/|lib/" | head -20
+          echo "### Debug APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "- size: $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ABI: arm64-v8a only, no INTERNET permission" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TheStrongestFortress-debug-apk
+          path: build/android/TheStrongestFortress-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload export log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-log
+          path: export.log
+
+  # ---------------------------------------------------------------- 3. signed release APK (optional)
+  build-release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - name: Check signing secrets
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_ALIAS" ] || [ -z "$KS_PASS" ]; then
+            echo "::error::Missing secrets ANDROID_KEYSTORE_BASE64 / ANDROID_KEY_ALIAS / ANDROID_KEYSTORE_PASSWORD (see docs/RELEASE_SIGNING.md)"; exit 1; fi
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          set -e
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platform-tools" "build-tools;${ANDROID_BUILD_TOOLS}" "platforms;${ANDROID_PLATFORM}" \
+                     "cmake;${ANDROID_CMAKE}" "ndk;${ANDROID_NDK}"
+
+      - name: Download Godot
+        run: |
+          set -e
+          BASE="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}"
+          curl -fsSL -o godot.zip "$BASE/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64" /usr/local/bin/godot
+
+      - name: Cache Android export templates
+        id: tpl
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-templates-android-${{ env.GODOT_VERSION }}-${{ env.GODOT_CHANNEL }}
+
+      - name: Download export templates (Android only)
+        if: steps.tpl.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          BASE="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}"
+          curl -fsSL -o templates.tpz "$BASE/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_export_templates.tpz"
+          mkdir -p tpl
+          unzip -q templates.tpz 'templates/android*' 'templates/version.txt' -d tpl
+          DEST="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_CHANNEL}"
+          mkdir -p "$DEST"
+          mv tpl/templates/* "$DEST/"
+          rm -f templates.tpz
+
+      - name: Configure Godot for Android
+        run: |
+          bash tools/make_debug_keystore.sh "$HOME/.android/debug.keystore"
+          bash tools/configure_godot_android.sh godot "$ANDROID_SDK_ROOT" "$JAVA_HOME" "$HOME/.android/debug.keystore"
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+
+      - name: Import project
+        run: godot --headless --path . --import
+
+      - name: Export RELEASE apk (signed)
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/release.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          mkdir -p build/android
+          godot --headless --path . --export-release "Android" build/android/TheStrongestFortress-release.apk
+          test -s build/android/TheStrongestFortress-release.apk
+          "$ANDROID_SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS}/apksigner" verify --print-certs build/android/TheStrongestFortress-release.apk | head -3
+          if "$ANDROID_SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS}/apksigner" verify --print-certs build/android/TheStrongestFortress-release.apk | grep -qi "Android Debug"; then
+            echo "::error::release apk is signed with the DEBUG key"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TheStrongestFortress-release-apk
+          path: build/android/TheStrongestFortress-release.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Remove keystore from runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
