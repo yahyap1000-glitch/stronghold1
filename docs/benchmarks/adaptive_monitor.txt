@@ -1,0 +1,2 @@
+ADAPTIVE start=HIGH end=PERFORMANCE transitions=["6.3s BALANCED (auto_down)", "12.4s PERFORMANCE (auto_down)"]
+ADAPTIVE soldiers at start=600 initial per team=[200, 200, 200] sim.count now=600
